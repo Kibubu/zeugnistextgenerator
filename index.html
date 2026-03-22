@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zeugnisgenerator Sozialverhalten</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app-shell">
+      <header class="topbar">
+        <h1>Zeugnisgenerator Sozialverhalten</h1>
+        <div class="gender-toggle" id="gender-toggle-selection">
+          <button type="button" class="gender-btn active" data-gender="m">Schueler</button>
+          <button type="button" class="gender-btn" data-gender="w">Schuelerin</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="selection-view">
+          <p class="hint-text">
+            Waehle passende Begriffe aus. Nicht markierte Felder koennen mit dem Wuerfel neu gezogen werden.
+          </p>
+          <div id="word-grid" class="word-grid"></div>
+
+          <div class="actions">
+            <button type="button" id="dice-btn" class="btn btn-secondary">Wuerfeln</button>
+            <button type="button" id="submit-btn" class="btn btn-primary">Text erzeugen</button>
+          </div>
+        </section>
+
+        <section id="result-view" hidden>
+          <header class="result-header">
+            <h2>Ergebnis</h2>
+            <div class="gender-toggle" id="gender-toggle-result">
+              <button type="button" class="gender-btn active" data-gender="m">Schueler</button>
+              <button type="button" class="gender-btn" data-gender="w">Schuelerin</button>
+            </div>
+          </header>
+
+          <div class="result-panels">
+            <article class="panel">
+              <h3>Ausgewaehlte Begriffe</h3>
+              <div id="summary-container" class="summary-container"></div>
+            </article>
+
+            <article class="panel">
+              <h3>Generierter Text</h3>
+              <p id="generated-text" class="generated-text"></p>
+            </article>
+          </div>
+
+          <div class="actions">
+            <button type="button" id="copy-btn" class="btn btn-secondary">Text kopieren</button>
+            <button type="button" id="back-btn" class="btn btn-primary">Zurueck</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <p>Daten werden geladen...</p>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
