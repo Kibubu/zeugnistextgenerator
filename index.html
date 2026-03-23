@@ -25,13 +25,33 @@
       <main>
         <section id="selection-view">
           <p class="hint-text">
-            Waehle passende Begriffe aus. Nicht markierte Felder koennen mit dem Wuerfel neu gezogen werden.
+            Swipe nach links zum Ablehnen und nach rechts zum Auswaehlen.
           </p>
-          <div id="word-grid" class="word-grid"></div>
+
+          <div class="swipe-stage">
+            <div id="swipe-card" class="swipe-card" role="button" tabindex="0" aria-label="Begriff swipen">
+              <p id="swipe-category" class="swipe-category"></p>
+              <p id="swipe-word" class="swipe-word"></p>
+              <p id="swipe-rating" class="swipe-rating"></p>
+            </div>
+            <p id="no-more-cards" class="empty-grid-text hidden">
+              Keine weiteren Begriffe verfuegbar.
+            </p>
+          </div>
+
+          <div class="swipe-actions">
+            <button type="button" id="reject-btn" class="btn btn-reject">Ablehnen</button>
+            <button type="button" id="accept-btn" class="btn btn-accept">Auswaehlen</button>
+          </div>
+
+          <article class="panel accepted-panel">
+            <h3>Ausgewaehlte Begriffe</h3>
+            <div id="accepted-tags" class="tags"></div>
+            <p id="category-limit-hint" class="limit-hint"></p>
+          </article>
 
           <div class="actions">
-            <button type="button" id="dice-btn" class="btn btn-secondary">Wuerfeln</button>
-            <button type="button" id="submit-btn" class="btn btn-primary">Text erzeugen</button>
+            <button type="button" id="generate-btn" class="btn btn-primary">Text erzeugen</button>
           </div>
         </section>
 

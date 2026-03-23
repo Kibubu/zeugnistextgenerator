@@ -35,29 +35,63 @@ const PRONOUNS = {
   },
 };
 
+const CATEGORY_LABELS = {
+  Umgang_mit_Mitschuelern: "Umgang mit Mitschuelern",
+  Teamfaehigkeit: "Teamfaehigkeit",
+  Konfliktverhalten: "Konfliktverhalten",
+  Ruecksichtnahme_und_Empathie: "Ruecksichtnahme und Empathie",
+  Fairness_und_Regeln: "Fairness und Regeln",
+  Kommunikationsverhalten: "Kommunikationsverhalten",
+};
+
+const RATING_LABELS = {
+  positiv: "positiv",
+  neutral: "neutral",
+  negativ: "negativ",
+};
+
+const MAX_ACCEPTED_PER_CATEGORY = 3;
+
 const state = {
   categories: {},
-  pools: {},
-  displayed: {},
-  selectedKeys: new Set(),
+  categoryEntries: {},
+  shownCounts: {},
+  acceptedCounts: {},
   selectedWords: [],
+  currentCard: null,
+  postponedCategory: null,
+  isAnimating: false,
   currentGender: "m",
 };
 
 const selectionView = document.getElementById("selection-view");
 const resultView = document.getElementById("result-view");
-const wordGrid = document.getElementById("word-grid");
+const swipeCard = document.getElementById("swipe-card");
+const swipeCategory = document.getElementById("swipe-category");
+const swipeWord = document.getElementById("swipe-word");
+const swipeRating = document.getElementById("swipe-rating");
+const noMoreCards = document.getElementById("no-more-cards");
+const acceptedTags = document.getElementById("accepted-tags");
+const categoryLimitHint = document.getElementById("category-limit-hint");
+
 const summaryContainer = document.getElementById("summary-container");
 const generatedTextEl = document.getElementById("generated-text");
 const loadingOverlay = document.getElementById("loading-overlay");
 
-const diceBtn = document.getElementById("dice-btn");
-const submitBtn = document.getElementById("submit-btn");
+const rejectBtn = document.getElementById("reject-btn");
+const acceptBtn = document.getElementById("accept-btn");
+const generateBtn = document.getElementById("generate-btn");
 const copyBtn = document.getElementById("copy-btn");
 const backBtn = document.getElementById("back-btn");
 
 const genderToggleSelection = document.getElementById("gender-toggle-selection");
 const genderToggleResult = document.getElementById("gender-toggle-result");
+
+const dragState = {
+  startX: 0,
+  currentX: 0,
+  active: false,
+};
 
 function shuffle(array) {
   const arr = [...array];
@@ -68,120 +102,110 @@ function shuffle(array) {
   return arr;
 }
 
-function poolKey(category, rating) {
-  return `${category}|${rating}`;
-}
-
 function showLoading(visible) {
   loadingOverlay.classList.toggle("hidden", !visible);
 }
 
 function initPools() {
-  state.pools = {};
-  state.displayed = {};
-  state.selectedKeys = new Set();
+  state.categoryEntries = {};
+  state.shownCounts = {};
+  state.acceptedCounts = {};
+  state.selectedWords = [];
+  state.currentCard = null;
+  state.postponedCategory = null;
 
   for (const category of CATEGORY_ORDER) {
+    const merged = [];
     const ratings = state.categories[category] || {};
+
     for (const { key: rating } of RATINGS) {
-      const key = poolKey(category, rating);
       const words = Array.isArray(ratings[rating]) ? ratings[rating] : [];
-      const firstPass = shuffle(words);
-      const secondPass = shuffle(words);
-      state.pools[key] = {
-        words: [...firstPass, ...secondPass],
-        index: 0,
-      };
-      state.displayed[key] = drawNextWord(category, rating);
-    }
-  }
-}
-
-function drawNextWord(category, rating) {
-  const key = poolKey(category, rating);
-  const pool = state.pools[key];
-  if (!pool || pool.words.length === 0) {
-    return "";
-  }
-
-  if (pool.index >= pool.words.length) {
-    return "";
-  }
-
-  const value = pool.words[pool.index];
-  pool.index += 1;
-  return value;
-}
-
-function renderGrid() {
-  wordGrid.innerHTML = "";
-  let visibleCardCount = 0;
-
-  for (const category of CATEGORY_ORDER) {
-    for (const { key: rating } of RATINGS) {
-      const key = poolKey(category, rating);
-      const word = state.displayed[key];
-      if (!word) {
-        continue;
+      for (const word of words) {
+        merged.push({ category, rating, word });
       }
+    }
 
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = `word-card ${rating}`;
-      if (state.selectedKeys.has(key)) {
-        card.classList.add("selected");
-      }
-      card.dataset.key = key;
-      card.textContent = word;
-      card.addEventListener("click", () => toggleCard(key));
-      wordGrid.appendChild(card);
-      visibleCardCount += 1;
+    state.categoryEntries[category] = shuffle(merged);
+    state.shownCounts[category] = 0;
+    state.acceptedCounts[category] = 0;
+  }
+
+  renderAcceptedWords();
+}
+
+function categoriesWithCandidates() {
+  return CATEGORY_ORDER.filter((category) => {
+    const remaining = state.categoryEntries[category] || [];
+    const accepted = state.acceptedCounts[category] || 0;
+    return accepted < MAX_ACCEPTED_PER_CATEGORY && remaining.length > 0;
+  });
+}
+
+function pickNextCategory() {
+  let candidates = categoriesWithCandidates();
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  if (state.postponedCategory && candidates.includes(state.postponedCategory)) {
+    const withoutPostponed = candidates.filter((category) => category !== state.postponedCategory);
+    if (withoutPostponed.length > 0) {
+      candidates = withoutPostponed;
     }
   }
 
-  if (visibleCardCount === 0) {
-    const emptyState = document.createElement("p");
-    emptyState.className = "empty-grid-text";
-    emptyState.textContent = "Keine Begriffe mehr verfuegbar.";
-    wordGrid.appendChild(emptyState);
-  }
+  const minShown = Math.min(...candidates.map((category) => state.shownCounts[category] || 0));
+  const leastShown = candidates.filter((category) => (state.shownCounts[category] || 0) === minShown);
+  return leastShown[Math.floor(Math.random() * leastShown.length)];
 }
 
-function toggleCard(key) {
-  if (state.selectedKeys.has(key)) {
-    state.selectedKeys.delete(key);
-  } else {
-    state.selectedKeys.add(key);
+function renderCurrentCard() {
+  const current = state.currentCard;
+  const hasCard = Boolean(current);
+
+  swipeCard.classList.remove("accept-hint", "reject-hint");
+  swipeCard.style.transform = "";
+  swipeCard.style.opacity = "";
+
+  swipeCard.classList.toggle("hidden", !hasCard);
+  rejectBtn.disabled = !hasCard || state.isAnimating;
+  acceptBtn.disabled = !hasCard || state.isAnimating;
+  noMoreCards.classList.toggle("hidden", hasCard);
+
+  if (!hasCard) {
+    return;
   }
-  renderGrid();
+
+  swipeCategory.textContent = CATEGORY_LABELS[current.category] || current.category;
+  swipeWord.textContent = current.word;
+  swipeRating.textContent = `Bewertung: ${RATING_LABELS[current.rating] || current.rating}`;
 }
 
-function rollDice() {
-  for (const category of CATEGORY_ORDER) {
-    for (const { key: rating } of RATINGS) {
-      const key = poolKey(category, rating);
-      if (state.selectedKeys.has(key)) {
-        continue;
-      }
-      state.displayed[key] = drawNextWord(category, rating);
-    }
-  }
-  renderGrid();
-}
+function nextCard() {
+  const category = pickNextCategory();
 
-function collectSelectedWords() {
-  const selected = [];
-
-  for (const key of state.selectedKeys) {
-    const [category, rating] = key.split("|");
-    const word = state.displayed[key];
-    if (!word) {
-      continue;
-    }
-    selected.push({ category, rating, word });
+  if (!category) {
+    state.currentCard = null;
+    renderCurrentCard();
+    return;
   }
 
-  return selected;
+  const entries = state.categoryEntries[category] || [];
+  const entry = entries.shift();
+
+  if (!entry) {
+    nextCard();
+    return;
+  }
+
+  state.currentCard = entry;
+  state.shownCounts[category] = (state.shownCounts[category] || 0) + 1;
+
+  if (state.postponedCategory && state.postponedCategory !== category) {
+    state.postponedCategory = null;
+  }
+
+  renderCurrentCard();
 }
 
 function setGenderInToggle(container, gender) {
@@ -207,6 +231,31 @@ function showResultView() {
   resultView.hidden = false;
 }
 
+function renderAcceptedWords() {
+  acceptedTags.innerHTML = "";
+
+  if (state.selectedWords.length === 0) {
+    const emptyTag = document.createElement("span");
+    emptyTag.className = "tag";
+    emptyTag.textContent = "Noch nichts ausgewaehlt";
+    acceptedTags.appendChild(emptyTag);
+  } else {
+    for (const entry of state.selectedWords) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = entry.word;
+      acceptedTags.appendChild(tag);
+    }
+  }
+
+  const categoryStatus = CATEGORY_ORDER.map((category) => {
+    const count = state.acceptedCounts[category] || 0;
+    return `${CATEGORY_LABELS[category]} ${count}/${MAX_ACCEPTED_PER_CATEGORY}`;
+  });
+
+  categoryLimitHint.textContent = categoryStatus.join(" | ");
+}
+
 function renderSummary() {
   summaryContainer.innerHTML = "";
 
@@ -225,6 +274,103 @@ function renderSummary() {
   if (state.selectedWords.length === 0) {
     summaryContainer.textContent = "Keine Begriffe ausgewaehlt.";
   }
+}
+
+function animateAndDecide(accepted) {
+  if (!state.currentCard || state.isAnimating) {
+    return;
+  }
+
+  const decidedCard = state.currentCard;
+  const direction = accepted ? 1 : -1;
+
+  state.isAnimating = true;
+  rejectBtn.disabled = true;
+  acceptBtn.disabled = true;
+
+  swipeCard.style.transition = "transform 0.18s ease, opacity 0.18s ease";
+  swipeCard.style.transform = `translateX(${direction * 340}px) rotate(${direction * 18}deg)`;
+  swipeCard.style.opacity = "0";
+
+  window.setTimeout(() => {
+    swipeCard.style.transition = "";
+    swipeCard.style.transform = "";
+    swipeCard.style.opacity = "";
+
+    if (accepted) {
+      const category = decidedCard.category;
+      const acceptedCount = state.acceptedCounts[category] || 0;
+
+      if (acceptedCount < MAX_ACCEPTED_PER_CATEGORY) {
+        state.selectedWords.push(decidedCard);
+        state.acceptedCounts[category] = acceptedCount + 1;
+      }
+
+      state.postponedCategory = category;
+    }
+
+    renderAcceptedWords();
+    state.currentCard = null;
+    state.isAnimating = false;
+    nextCard();
+  }, 180);
+}
+
+function handlePointerDown(event) {
+  if (!state.currentCard || state.isAnimating) {
+    return;
+  }
+
+  dragState.active = true;
+  dragState.startX = event.clientX;
+  dragState.currentX = event.clientX;
+  swipeCard.classList.add("dragging");
+  swipeCard.setPointerCapture(event.pointerId);
+}
+
+function handlePointerMove(event) {
+  if (!dragState.active || state.isAnimating) {
+    return;
+  }
+
+  dragState.currentX = event.clientX;
+  const deltaX = dragState.currentX - dragState.startX;
+  const rotate = deltaX / 16;
+
+  swipeCard.style.transform = `translateX(${deltaX}px) rotate(${rotate}deg)`;
+  swipeCard.classList.toggle("accept-hint", deltaX > 40);
+  swipeCard.classList.toggle("reject-hint", deltaX < -40);
+}
+
+function handlePointerUp(event) {
+  if (!dragState.active || state.isAnimating) {
+    return;
+  }
+
+  dragState.active = false;
+  swipeCard.classList.remove("dragging");
+  swipeCard.releasePointerCapture(event.pointerId);
+
+  const deltaX = dragState.currentX - dragState.startX;
+  const threshold = 90;
+
+  swipeCard.classList.remove("accept-hint", "reject-hint");
+
+  if (deltaX > threshold) {
+    animateAndDecide(true);
+    return;
+  }
+
+  if (deltaX < -threshold) {
+    animateAndDecide(false);
+    return;
+  }
+
+  swipeCard.style.transition = "transform 0.16s ease";
+  swipeCard.style.transform = "translateX(0) rotate(0deg)";
+  window.setTimeout(() => {
+    swipeCard.style.transition = "";
+  }, 160);
 }
 
 function joinWords(words) {
@@ -312,14 +458,12 @@ function generateTemplateText(selectedWords, gender) {
 }
 
 function submitSelection() {
-  const selectedWords = collectSelectedWords();
-  if (selectedWords.length === 0) {
+  if (state.selectedWords.length === 0) {
     window.alert("Bitte waehle mindestens einen Begriff aus.");
     return;
   }
 
-  state.selectedWords = selectedWords;
-  generatedTextEl.textContent = generateTemplateText(selectedWords, state.currentGender);
+  generatedTextEl.textContent = generateTemplateText(state.selectedWords, state.currentGender);
 
   renderSummary();
   showResultView();
@@ -364,9 +508,9 @@ async function init() {
   try {
     loadCategories();
     initPools();
-    renderGrid();
     setGender("m");
     showSelectionView();
+    nextCard();
   } catch (error) {
     window.alert(error.message || "Initialisierung fehlgeschlagen.");
   } finally {
@@ -377,8 +521,15 @@ async function init() {
 bindGenderToggle(genderToggleSelection, (gender) => setGender(gender));
 bindGenderToggle(genderToggleResult, (gender) => regenerateForGender(gender));
 
-diceBtn.addEventListener("click", rollDice);
-submitBtn.addEventListener("click", submitSelection);
+rejectBtn.addEventListener("click", () => animateAndDecide(false));
+acceptBtn.addEventListener("click", () => animateAndDecide(true));
+generateBtn.addEventListener("click", submitSelection);
+
+swipeCard.addEventListener("pointerdown", handlePointerDown);
+swipeCard.addEventListener("pointermove", handlePointerMove);
+swipeCard.addEventListener("pointerup", handlePointerUp);
+swipeCard.addEventListener("pointercancel", handlePointerUp);
+
 copyBtn.addEventListener("click", copyGeneratedText);
 backBtn.addEventListener("click", showSelectionView);
 

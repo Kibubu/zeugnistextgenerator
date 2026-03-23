@@ -1,5 +1,5 @@
 :root {
-  --bg: #eef3f8;
+  --bg: #f1f4f8;
   --surface: #ffffff;
   --text: #1f2a37;
   --muted: #536277;
@@ -14,7 +14,9 @@
   --neg: #b34858;
   --neg-soft: #fcecef;
 
-  --accent: #2364a1;
+  --accent: #1e5f74;
+  --accept: #2f8f5b;
+  --reject: #b34858;
 }
 
 * {
@@ -32,7 +34,7 @@ body {
 }
 
 #app-shell {
-  width: min(1200px, 96vw);
+  width: min(860px, 96vw);
   margin: 28px auto;
   background: color-mix(in srgb, var(--surface) 94%, #f3f7fb 6%);
   border: 1px solid var(--line);
@@ -56,7 +58,7 @@ body {
 }
 
 .hint-text {
-  margin: 4px 0 18px;
+  margin: 4px 0 14px;
   color: var(--muted);
 }
 
@@ -84,56 +86,100 @@ body {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
-.word-grid {
+.swipe-stage {
+  min-height: 280px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  place-items: center;
 }
 
 .empty-grid-text {
-  margin: 0;
+  margin: 6px 0 0;
   color: var(--muted);
   font-weight: 600;
 }
 
-.word-card {
+.swipe-card {
   position: relative;
-  border: 1px solid var(--line);
-  background: #fbfdff;
-  border-radius: 12px;
-  min-height: 94px;
-  padding: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: min(460px, 92vw);
+  min-height: 280px;
+  border: 1px solid #d1deea;
+  background:
+    radial-gradient(circle at 80% 10%, #ffffff 0%, transparent 25%),
+    linear-gradient(165deg, #fdfefe 0%, #f4f9ff 100%);
+  border-radius: 24px;
+  padding: 22px;
+  display: grid;
+  align-content: center;
+  gap: 10px;
   text-align: center;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  font-weight: 700;
+  cursor: grab;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 20px 40px rgba(23, 41, 59, 0.12);
   overflow-wrap: anywhere;
+  touch-action: none;
 }
 
-.word-card:hover {
+.swipe-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px rgba(28, 45, 67, 0.08);
+  box-shadow: 0 24px 44px rgba(28, 45, 67, 0.16);
 }
 
-.word-card.selected {
-  border-color: #9fb1c4;
-  background: #f3f7fb;
+.swipe-card.dragging {
+  cursor: grabbing;
+  transition: none;
 }
 
-.word-card.selected::after {
-  content: "\2713";
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  color: #4c637a;
-  font-weight: 800;
+.swipe-card.accept-hint {
+  border-color: #8ac5a5;
+}
+
+.swipe-card.reject-hint {
+  border-color: #e0a0ab;
+}
+
+.swipe-category {
+  margin: 0;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a627d;
+}
+
+.swipe-word {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  line-height: 1.16;
+  color: #1b2f44;
+}
+
+.swipe-rating {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #5d738a;
+}
+
+.swipe-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.btn-reject {
+  background: #ffecee;
+  color: var(--reject);
+  border: 1px solid #efc0c8;
+}
+
+.btn-accept {
+  background: #e8f7ef;
+  color: var(--accept);
+  border: 1px solid #b7dfc6;
 }
 
 .actions {
-  margin-top: 18px;
+  margin-top: 14px;
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
@@ -152,9 +198,12 @@ body {
   color: #ffffff;
 }
 
-.btn-secondary {
-  background: #dce8f3;
-  color: #1f3550;
+.accepted-panel {
+  margin-top: 14px;
+}
+
+.accepted-panel h3 {
+  margin-bottom: 8px;
 }
 
 .result-header {
@@ -206,6 +255,12 @@ body {
   color: #2f4a67;
 }
 
+.limit-hint {
+  margin: 12px 0 0;
+  color: #5d7288;
+  font-size: 0.9rem;
+}
+
 .loading-overlay {
   position: fixed;
   inset: 0;
@@ -239,10 +294,6 @@ body {
 }
 
 @media (max-width: 980px) {
-  .word-grid {
-    grid-template-columns: 1fr;
-  }
-
   .result-panels {
     grid-template-columns: 1fr;
   }
